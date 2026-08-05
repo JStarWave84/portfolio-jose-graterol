@@ -1,0 +1,196 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --color-bg: #090810;
+  --color-surface: #12101c;
+  --color-surface-2: #1a1726;
+  --color-ink: #f4f2ff;
+  --color-muted: #9a94b3;
+  --color-line: rgba(244, 242, 255, 0.12);
+  --color-accent: #8b5cf6;
+  --color-accent-soft: #c4b5fd;
+  --color-signal: #34d399;
+}
+
+:root {
+  --bg: #090810;
+  --surface: #12101c;
+  --surface-2: #1a1726;
+  --ink: #f4f2ff;
+  --muted: #9a94b3;
+  --line: rgba(244, 242, 255, 0.12);
+  --accent: #8b5cf6;
+  --accent-soft: #c4b5fd;
+  --signal: #34d399;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: #2b2740 var(--bg);
+  scrollbar-width: thin;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* ---- Signature: living network ---- */
+.network-node {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--accent);
+  transform: translate(-50%, -50%);
+  animation: node-pulse 4s ease-in-out infinite;
+}
+
+.network-line {
+  stroke: rgba(139, 92, 246, 0.35);
+  stroke-width: 1;
+}
+
+.signal-ping {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--signal);
+  transform: translate(-50%, -50%);
+  animation: node-pulse 3.4s ease-in-out infinite;
+}
+
+@keyframes node-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+  50% { box-shadow: 0 0 0 9px rgba(52, 211, 153, 0.12); }
+}
+
+/* ---- Grid background ---- */
+.grid-lines {
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size: 25% 100%;
+}
+
+/* ---- Noise overlay ---- */
+.noise-overlay {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.035;
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+}
+
+/* ---- Hero flicker (neon) ---- */
+.hero-text-flicker {
+  animation: neon-flicker 9s step-end infinite;
+  animation-delay: 2.2s;
+}
+
+@keyframes neon-flicker {
+  0%, 17%, 19%, 21%, 23%, 40%, 42%, 52%, 54%, 74%, 76%, 100% { opacity: 1; }
+  18%, 20%, 22%, 41%, 53%, 75% { opacity: 0.28; }
+}
+
+/* ---- Text stroke outline ---- */
+.text-stroke {
+  -webkit-text-stroke: 1.5px rgba(244, 242, 255, 0.65);
+  color: transparent;
+  paint-order: stroke fill;
+  text-rendering: geometricPrecision;
+  isolation: isolate;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Marquee ---- */
+@keyframes marquee-x {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-x 26s linear infinite;
+}
+
+/* ---- Scroll reveal ---- */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-reveal].is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- Hero entrance ---- */
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-enter {
+  opacity: 0;
+  animation: hero-fade-up 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ---- CTA / link hover ---- */
+.link-underline {
+  position: relative;
+}
+
+.link-underline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  height: 1px;
+  width: 100%;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link-underline:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+}
