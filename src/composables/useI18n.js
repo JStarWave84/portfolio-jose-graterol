@@ -161,6 +161,7 @@ const messages = {
     back_to_top: 'Volver arriba ↑',
     footer_prefix: 'Diseñada y construida por ',
     resume: 'CV',
+    resumeUrl: '/resume-es.pdf',
   },
 
   en: {
@@ -308,6 +309,7 @@ const messages = {
     back_to_top: 'Back to top ↑',
     footer_prefix: 'Designed & built by ',
     resume: 'Résumé',
+    resumeUrl: '/resume-en.pdf',
   },
 }
 

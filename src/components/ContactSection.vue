@@ -26,7 +26,7 @@
           <div class="flex flex-wrap gap-x-8 gap-y-4 py-8 font-mono text-xs tracking-[0.2em]">
             <a href="https://github.com/JStarWave84" target="_blank" rel="noopener" class="link-underline text-muted transition-colors hover:text-ink">GITHUB</a>
             <a href="https://www.linkedin.com/in/jos%C3%A9-manuel-graterol-rodriguez-856788249/" target="_blank" rel="noopener" class="link-underline text-muted transition-colors hover:text-ink">LINKEDIN</a>
-            <a href="/resume.pdf" target="_blank" rel="noopener" class="link-underline text-muted transition-colors hover:text-ink">{{ t.resume }}</a>
+            <a :href="t.resumeUrl" target="_blank" rel="noopener" class="link-underline text-muted transition-colors hover:text-ink">{{ t.resume }}</a>
             <a href="mailto:josemanuelgraterolrodriguez@gmail.com" class="link-underline text-muted transition-colors hover:text-ink">EMAIL</a>
           </div>
 
