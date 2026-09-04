@@ -1,54 +1,203 @@
 <template>
   <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-    <svg
-      class="absolute inset-0 h-full w-full opacity-60"
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-      fill="none"
-    >
-      <line
-        v-for="(l, i) in linkSegments"
-        :key="'l' + i"
-        :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2"
-        class="network-line"
-      />
-    </svg>
-    <div v-for="(n, i) in nodes" :key="'n' + i" class="network-node" :style="nodeStyle(n)" />
-    <div v-for="(s, i) in signals" :key="'s' + i" class="signal-ping" :style="signalStyle(s)" />
-    <div class="grid-lines absolute inset-0 opacity-60" />
+    <canvas ref="canvas" class="absolute top-0 left-0" />
+    <div class="grid-lines absolute inset-0 opacity-20" />
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { gsap } from 'gsap'
 
-const nodes = [
-  { x: 8, y: 22 }, { x: 16, y: 70 }, { x: 24, y: 38 },
-  { x: 45, y: 10 }, { x: 40, y: 80 }, { x: 62, y: 30 },
-  { x: 70, y: 65 }, { x: 85, y: 18 }, { x: 90, y: 78 },
-  { x: 30, y: 92 }, { x: 78, y: 45 }, { x: 55, y: 55 },
-]
+const canvas = ref(null)
+const COUNT = 110
+const LINK_DIST = 130
+const MOUSE_RADIUS = 170
+const PARALLAX = 14
 
-const links = [
-  [0, 1], [0, 2], [1, 2], [2, 4], [1, 5], [5, 6],
-  [4, 7], [6, 8], [7, 8], [7, 10], [8, 10], [3, 6],
-  [3, 9], [9, 11], [10, 11], [11, 4],
-]
+const theme = {}
+let ctx
+let W = 0
+let H = 0
+let dpr = 1
+let particles = []
+let mouse = { x: -9999, y: -9999, inside: false }
+let reduced = false
+let tickHandler = null
 
-const signals = [
-  { x: 20, y: 30, d: 0 }, { x: 55, y: 42, d: 1.1 }, { x: 80, y: 60, d: 2.2 },
-]
-
-const linkSegments = computed(() =>
-  links.map(([a, b]) => ({
-    x1: nodes[a].x, y1: nodes[a].y, x2: nodes[b].x, y2: nodes[b].y,
-  })),
-)
-
-function nodeStyle(n) {
-  return { left: n.x + '%', top: n.y + '%', animationDelay: (n.x % 5) * 0.4 + 's' }
+function readTheme() {
+  const cs = getComputedStyle(document.documentElement)
+  theme.accent = cs.getPropertyValue('--accent').trim() || '#8b5cf6'
+  theme.signal = cs.getPropertyValue('--signal').trim() || '#34d399'
 }
-function signalStyle(s) {
-  return { left: s.x + '%', top: s.y + '%', animationDelay: s.d + 's' }
+
+function hexToRgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
 }
+
+function radius(p) {
+  return p.r * dpr
+}
+
+function makeParticle() {
+  const depth = Math.random()
+  const isSignal = Math.random() < 0.2
+  return {
+    x: Math.random() * W,
+    y: Math.random() * H,
+    vx: (Math.random() - 0.5) * 0.35,
+    vy: (Math.random() - 0.5) * 0.35,
+    drift: 0.5 + Math.random() * 0.8,
+    phase: Math.random() * Math.PI * 2,
+    r: (isSignal ? 2 : 1) + (1 - depth) * 1.4,
+    depth,
+    isSignal,
+    pulse: Math.random() * Math.PI * 2,
+    color: isSignal ? theme.signal : theme.accent,
+    opacity: 0.14 + (1 - depth) * 0.3,
+  }
+}
+
+function populate() {
+  particles = Array.from({ length: COUNT }, makeParticle)
+}
+
+function resize() {
+  const el = canvas.value
+  if (!el) return
+  dpr = Math.min(window.devicePixelRatio || 1, 2)
+  W = window.innerWidth
+  H = window.innerHeight
+  el.width = Math.round(W * dpr)
+  el.height = Math.round(H * dpr)
+  el.style.width = W + 'px'
+  el.style.height = H + 'px'
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  populate()
+}
+
+function onPointerMove(e) {
+  mouse.x = e.clientX
+  mouse.y = e.clientY
+  mouse.inside = true
+}
+
+function onPointerLeave() {
+  mouse.inside = false
+  mouse.x = -9999
+  mouse.y = -9999
+}
+
+function draw(p) {
+  ctx.fillStyle = hexToRgba(p.color, p.opacity)
+  ctx.beginPath()
+  ctx.arc(p.x, p.y, radius(p), 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function connect(a, b, alpha) {
+  ctx.strokeStyle = hexToRgba(b.color || a.color, alpha)
+  ctx.lineWidth = dpr * 0.6
+  ctx.beginPath()
+  ctx.moveTo(a.x, a.y)
+  ctx.lineTo(b.x, b.y)
+  ctx.stroke()
+}
+
+function onTick(time) {
+  if (!W || !H) return
+  const t = time / 1000
+  const px = !reduced && mouse.inside ? ((mouse.x / W) - 0.5) * 2 * PARALLAX : 0
+  const py = !reduced && mouse.inside ? ((mouse.y / H) - 0.5) * 2 * PARALLAX : 0
+
+  ctx.clearRect(0, 0, W, H)
+  ctx.save()
+  ctx.translate(px, py)
+
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i]
+
+    p.x += p.vx + Math.sin(t * p.drift + p.phase) * 0.12
+    p.y += p.vy + Math.cos(t * p.drift + p.phase * 1.3) * 0.12
+
+    if (p.x < -20) p.x = W + 20
+    if (p.x > W + 20) p.x = -20
+    if (p.y < -20) p.y = H + 20
+    if (p.y > H + 20) p.y = -20
+  }
+
+  if (!reduced) {
+    const m = mouse
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i]
+      const dx = p.x - m.x
+      const dy = p.y - m.y
+      const dist = Math.hypot(dx, dy)
+      if (dist < MOUSE_RADIUS && dist > 0.001) {
+        const f = (1 - dist / MOUSE_RADIUS) * 0.6
+        p.x += (dx / dist) * f
+        p.y += (dy / dist) * f
+      }
+    }
+  }
+
+  for (let i = 0; i < particles.length; i++) {
+    const a = particles[i]
+    for (let j = i + 1; j < particles.length; j++) {
+      const b = particles[j]
+      const dx = a.x - b.x
+      const dy = a.y - b.y
+      const dist = Math.hypot(dx, dy)
+      const limit = LINK_DIST * (0.7 + a.depth * 0.6)
+      if (dist < limit) {
+        const alpha = (1 - dist / limit) * 0.28
+        connect(a, b, alpha)
+      }
+    }
+  }
+
+  if (!reduced && mouse.inside) {
+    const m = mouse
+    let linked = 0
+    for (let i = 0; i < particles.length && linked < 4; i++) {
+      const p = particles[i]
+      const dist = Math.hypot(p.x - m.x, p.y - m.y)
+      if (dist < MOUSE_RADIUS && dist > 0.001) {
+        connect(m, p, (1 - dist / MOUSE_RADIUS) * 0.35)
+        linked++
+      }
+    }
+  }
+
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i]
+    if (p.isSignal) {
+      const k = 0.8 + 0.2 * Math.sin(t * 3 + p.pulse)
+      ctx.fillStyle = hexToRgba(p.color, p.opacity * k)
+    }
+    draw(p)
+  }
+
+  ctx.restore()
+}
+
+onMounted(() => {
+  readTheme()
+  reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ctx = canvas.value.getContext('2d')
+  resize()
+  tickHandler = onTick
+  gsap.ticker.add(tickHandler)
+  window.addEventListener('resize', resize)
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerleave', onPointerLeave)
+})
+
+onUnmounted(() => {
+  gsap.ticker.remove(tickHandler)
+  window.removeEventListener('resize', resize)
+  window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('pointerleave', onPointerLeave)
+})
 </script>
